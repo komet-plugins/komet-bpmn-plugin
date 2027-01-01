@@ -15,8 +15,26 @@
  */
 
 /**
- * A process in the terms of BPMN as Komet stores it, and its drawing in an IKE Document
- * (IKE-Network/ike-issues#1522).
+ * A process in the terms of BPMN as Komet stores it (IKE-Network/ike-issues#1522): the adaptor of
+ * the stored tree, its builder, the rules of its vertices' identity, and the way to and from the
+ * text of a {@code [bpmn]} block. That part needs no window. The package of the block kind draws a
+ * process in an IKE Document.
  */
 module network.ike.komet.bpmn {
+    requires transitive dev.ikm.tinkar.common;
+    requires transitive dev.ikm.tinkar.entity;
+    requires transitive dev.ikm.tinkar.terms;
+    requires transitive network.ike.docs.bpmn;
+    requires org.eclipse.collections.api;
+    // The block kind draws a process in an IKE Document; the package of the adaptor uses none of this.
+    requires komet.stamped.document;
+    requires javafx.controls;
+    requires jfx.incubator.richtext;
+
+    exports network.ike.komet.bpmn;
+
+    provides dev.ikm.tinkar.entity.graph.VertexIdentityTable
+            with network.ike.komet.bpmn.BpmnIdentityTable;
+    provides network.ike.komet.document.StructuredBlockKind
+            with network.ike.komet.bpmn.document.BpmnBlockKind;
 }

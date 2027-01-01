@@ -18,7 +18,8 @@
 
     <name>Komet BPMN Plugin</name>
     <description>
-        A process in the terms of BPMN as Komet stores it, and its drawing in an IKE Document
+        A process in the terms of BPMN as Komet stores it: one tree in one field, read and built
+        through one adaptor, and turned to and from the text of a [bpmn] block of an IKE Document
         (IKE-Network/ike-issues#1522).
     </description>
     <url>https://ike.network/komet-bpmn-plugin/</url>
@@ -53,10 +54,36 @@
         </site>
     </distributionManagement>
 
+    <!-- Snapshots of the IKE starter set resolve through here on a machine whose settings
+         enable no snapshot repository, such as the test agent. -->
+    <repositories>
+        <repository>
+            <id>tinkar-nexus</id>
+            <url>https://nexus.tinkar.org/repository/ike-public/</url>
+            <releases><enabled>true</enabled></releases>
+            <snapshots><enabled>true</enabled></snapshots>
+        </repository>
+    </repositories>
+
     <properties>
-        <!-- Main-line Komet BOM; manages the Komet, tinkar-core and JavaFX versions. Matches ike-komet-wsr. -->
+        <!-- Main-line Komet BOM; manages the tinkar-core and Lucene versions. Matches ike-komet-wsr. -->
         <komet-bom.version>3.0.12-SNAPSHOT</komet-bom.version>
+        <!-- bpmn-core of ike-docs: the text of a process and its records, with no knowledge base. -->
+        <bpmn-core.version>158</bpmn-core.version>
+        <komet-stamped-document-plugin.version>1-SNAPSHOT</komet-stamped-document-plugin.version>
+        <test.excludedGroups>external</test.excludedGroups>
+        <tests.forkCount>0.5C</tests.forkCount>
+        <!-- The unit tests' JVM options, which ike-parent's surefire argLine takes in: JavaFX logs
+             through JUL, which goes to stderr unless log4j's JUL manager takes it, as it does in
+             the integration tests; the core adapter honors the JUnit provider's setLevel call. -->
+        <argLine>-Djava.util.logging.manager=org.apache.logging.log4j.jul.LogManager -Dlog4j.jul.LoggerAdapter=org.apache.logging.log4j.jul.CoreLoggerAdapter</argLine>
         <java.version>27</java.version>
+        <!-- The nid build check (tinkar-core nid-check, IKE-Network/ike-issues#1244). -->
+        <nid-check.report>error</nid-check.report>
+        <nid-check.allow></nid-check.allow>
+        <javac.maxwarns>10000</javac.maxwarns>
+        <!-- The IKE starter set: the data a test loads. Nothing the plugin ships reads it. -->
+        <ike-starter-set.version>1-SNAPSHOT</ike-starter-set.version>
     </properties>
 
     <dependencyManagement>
@@ -70,4 +97,196 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <dependencies>
+        <!-- Tinkar: the stored tree, the layer that reads a tree against a shape, and the terms. The
+             adaptor's package uses nothing of a window, so that a kernel can read a process without one. -->
+        <dependency>
+            <groupId>dev.ikm.tinkar</groupId>
+            <artifactId>entity</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.ikm.tinkar</groupId>
+            <artifactId>common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.ikm.tinkar</groupId>
+            <artifactId>terms</artifactId>
+        </dependency>
+        <!-- The text form and the records of a process, shared with the documentation build. -->
+        <dependency>
+            <groupId>network.ike.docs</groupId>
+            <artifactId>bpmn-core</artifactId>
+            <version>${bpmn-core.version}</version>
+        </dependency>
+
+        <!-- The document the process is drawn in, and JavaFX: for the package of the block kind only. -->
+        <dependency>
+            <groupId>network.ike.komet</groupId>
+            <artifactId>komet-stamped-document-plugin</artifactId>
+            <version>${komet-stamped-document-plugin.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>jfx-incubator-richtext</artifactId>
+        </dependency>
+
+        <!-- Tests: JUnit and the memory-only store. The store providers ship only module-info
+             provides, so the class-path test run finds them through META-INF/services in
+             src/test/resources. -->
+        <dependency>
+            <groupId>one.jpro.platform.jpms</groupId>
+            <artifactId>openjfx-monocle</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-engine</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.ikm.tinkar</groupId>
+            <artifactId>data-spinedarray64-provider</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.ikm.tinkar</groupId>
+            <artifactId>entity-provider</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.ikm.tinkar</groupId>
+            <artifactId>executor-provider</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.ikm.tinkar</groupId>
+            <artifactId>test-logging</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- log4j's JUL manager, which the test JVMs install: JavaFX and Lucene log through JUL. -->
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-jul</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludedGroups>${test.excludedGroups}</excludedGroups>
+                    <forkCount>${tests.forkCount}</forkCount>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <parameters>true</parameters>
+                    <!-- The nid build check (tinkar-core nid-check, IKE-Network/ike-issues#1244). -->
+                    <compilerArgs combine.children="append">
+                        <arg>-Xplugin:NidCheck report=${nid-check.report} allow=${nid-check.allow}</arg>
+                        <arg>-Xmaxwarns</arg>
+                        <arg>${javac.maxwarns}</arg>
+                    </compilerArgs>
+                    <annotationProcessorPathsUseDepMgmt>true</annotationProcessorPathsUseDepMgmt>
+                    <annotationProcessorPaths combine.children="append">
+                        <path>
+                            <groupId>dev.ikm.tinkar</groupId>
+                            <artifactId>nid-check</artifactId>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+            <!-- Failsafe runs the *IT suite, which writes trees to a store and reads them back. -->
+            <!-- The IKE starter set, which the test of a process in a document loads into a store in memory. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-starter-data</id>
+                        <phase>process-test-resources</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>network.ike.foundation</groupId>
+                                    <artifactId>ike-starter-set</artifactId>
+                                    <version>${ike-starter-set.version}</version>
+                                    <classifier>reasoned-pb</classifier>
+                                    <type>zip</type>
+                                    <overWrite>false</overWrite>
+                                    <outputDirectory>${project.build.directory}/data</outputDirectory>
+                                    <destFileName>ike-starter-set-reasoned-pb.zip</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                            <stripVersion>true</stripVersion>
+                            <outputDirectory>${project.build.directory}/data</outputDirectory>
+                            <overWriteReleases>false</overWriteReleases>
+                            <overWriteSnapshots>false</overWriteSnapshots>
+                            <overWriteIfNewer>true</overWriteIfNewer>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                        <configuration>
+                            <forkCount>${tests.forkCount}</forkCount>
+                            <includes>
+                                <include>**/*IT.java</include>
+                            </includes>
+                            <excludedGroups>${test.excludedGroups}</excludedGroups>
+                            <argLine>
+                                @{failsafeArgLine}
+                                --enable-preview
+                                --add-modules jdk.incubator.vector
+                                -Dorg.apache.lucene.vectorization.upperJavaFeatureVersion=27
+                                --enable-native-access=ALL-UNNAMED
+                                --sun-misc-unsafe-memory-access=allow
+                                -Djava.util.logging.manager=org.apache.logging.log4j.jul.LogManager
+                                -Dlog4j.jul.LoggerAdapter=org.apache.logging.log4j.jul.CoreLoggerAdapter
+                                --add-opens java.base/java.lang=ALL-UNNAMED
+                                --add-opens java.base/java.util=ALL-UNNAMED
+                                --add-opens java.base/java.lang.reflect=ALL-UNNAMED
+                                --add-opens java.base/java.io=ALL-UNNAMED
+                            </argLine>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <id>external</id>
+            <properties>
+                <test.excludedGroups/>
+            </properties>
+        </profile>
+    </profiles>
 </project>

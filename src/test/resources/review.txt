@@ -1,0 +1,30 @@
+process: k:TrialReview[Review of a draft] @id=trial-review
+  main pool review: Review
+    start begins: Review begins
+      then draft @id=begins-draft
+    user task draft: Author writes the draft
+      request = k:DraftWriting[Draft writing]
+      then check @id=draft-check when "Hand in"
+    user task check: Reviewer decides
+      request = k:DraftReview[Draft review]
+      then accepted @id=check-accepted when "Accept" if chosen
+      then again @id=check-again otherwise "Send back"
+    exclusive again: Is a round left?
+      then draft @id=again-draft when "fewer than three drafts" if draft done fewer than 3 times
+      then stopped @id=again-stopped otherwise
+    end accepted: Accepted
+    end stopped: Stopped without acceptance
+layout:
+  review at 0,0 size 780x280
+  begins at 60,92
+  draft at 140,68
+  check at 320,68
+  again at 510,85
+  accepted at 357,210
+  stopped at 660,92
+  begins then draft: 96,110 140,110
+  draft then check: 250,110 320,110
+  check then accepted: 375,152 375,210
+  check then again: 430,110 510,110
+  again then draft: 535,85 535,40 195,40 195,68
+  again then stopped: 560,110 660,110
