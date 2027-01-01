@@ -69,7 +69,7 @@
         <!-- Main-line Komet BOM; manages the tinkar-core and Lucene versions. Matches ike-komet-wsr. -->
         <komet-bom.version>3.0.12-SNAPSHOT</komet-bom.version>
         <!-- bpmn-core of ike-docs: the text of a process and its records, with no knowledge base. -->
-        <bpmn-core.version>158</bpmn-core.version>
+        <bpmn-core.version>159</bpmn-core.version>
         <komet-stamped-document-plugin.version>1-SNAPSHOT</komet-stamped-document-plugin.version>
         <test.excludedGroups>external</test.excludedGroups>
         <tests.forkCount>0.5C</tests.forkCount>

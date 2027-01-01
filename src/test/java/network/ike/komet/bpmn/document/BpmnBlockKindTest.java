@@ -349,6 +349,65 @@ class BpmnBlockKindTest {
         assertEquals(text("/review.txt"), saved(saved) + "\n");
     }
 
+    /** The trial process after a person wrote a step between the first two, in the process part alone. */
+    private static final String NEW_STEP = text("/review.txt").replace("      then check @id=draft-check when \"Hand in\"\n", """
+                  then spell
+                task spell: Check the spelling
+                  then check when "Hand in"
+            """);
+
+    @Test
+    void aNewStepIsToldOnceAndPlacedWithItsArrows() throws Exception {
+        List<String> saved = new ArrayList<>();
+        Node node = shown(block7(NEW_STEP), editable(saved), 840, "a-new-step");
+        assertEquals(List.of("\u201cCheck the spelling\u201d has no place in the drawing."), told(node));
+        assertEquals(List.of("Place it in the drawing"), buttons(node));
+        onFx(() -> {
+            button(node, "Place it in the drawing").fire();
+            return null;
+        });
+        BpmnText.Parsed after = BpmnText.read(saved(saved));
+        assertTrue(after.sound(), after.problems().toString());
+        assertEquals(BpmnText.read(NEW_STEP).diagram().process(), after.diagram().process(), "only the drawing changes");
+        Node placed = shown(block7(saved(saved)), editable(new ArrayList<>()), 840, "a-new-step-placed");
+        assertTrue(String.join(" ", texts(placed).stream().map(Text::getText).toList()).contains("spelling"));
+    }
+
+    @Test
+    void severalNewStepsAreOneMessageAndAnArrowElsewhereAnother() throws Exception {
+        String text = NEW_STEP.replace("    end accepted: Accepted\n", "    end accepted: Accepted\n    task file: File the draft\n")
+                .replace("  again then stopped: 560,110 660,110\n", "");
+        List<String> saved = new ArrayList<>();
+        Node node = shown(block7(text), editable(saved), 840, "two-new-steps");
+        assertEquals(List.of("\u201cCheck the spelling\u201d and \u201cFile the draft\u201d have no place in the drawing.",
+                "The arrow from \u201cIs a round left?\u201d to \u201cStopped without acceptance\u201d is not in the drawing."), told(node));
+        assertEquals(List.of("Place them in the drawing", "Draw the arrow"), buttons(node));
+        onFx(() -> {
+            button(node, "Place them in the drawing").fire();
+            return null;
+        });
+        assertEquals(1, BpmnText.read(saved(saved)).problems().size(), "the other arrow has a button of its own");
+        List<String> again = new ArrayList<>();
+        Node left = shown(block7(saved(saved)), editable(again), 840, "two-new-steps-placed");
+        onFx(() -> {
+            button(left, "Draw the arrow").fire();
+            return null;
+        });
+        assertTrue(BpmnText.read(saved(again)).sound());
+        shown(block7(saved(again)), editable(new ArrayList<>()), 840, "two-new-steps-and-the-arrow");
+    }
+
+    @Test
+    void whereNothingCanBeEditedOrPlacedTheLineIsTold() throws Exception {
+        Node closed = shown(block7(NEW_STEP), new Context(null), 840, "a-new-step-read-only");
+        assertEquals(List.of(), buttons(closed));
+        assertEquals(4, told(closed).size());
+        String poolNotPlaced = NEW_STEP.replaceFirst("(?m)^  review at .*\\n", "");
+        Node node = shown(block7(poolNotPlaced), editable(new ArrayList<>()), 840, "no-place-for-the-pool");
+        assertEquals(List.of("Remove it from the drawing"), buttons(node), "the pool has no place itself; the old arrow has its button");
+        assertTrue(told(node).getFirst().startsWith("Line "), told(node).getFirst());
+    }
+
     @Test
     void namesTheProcessAndTheTopicsOfItsRequests() {
         assertEquals(List.of("Review of a draft", "Draft writing", "Draft review"),

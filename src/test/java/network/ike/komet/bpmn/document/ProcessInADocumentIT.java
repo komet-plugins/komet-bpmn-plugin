@@ -254,6 +254,22 @@ class ProcessInADocumentIT {
         assertFalse(DocumentEditor.pending(anchor).isEmpty());
     }
 
+    @Test
+    void aNewStepIsWrittenWhenItHasAPlaceAndDiscardTakesBothBack() throws Exception {
+        publish();
+        String written = whole.replace("    end accepted: Accepted\n", "    end accepted: Accepted\n    end later: Put off\n")
+                .replace("      then again @id=check-again", "      then later when \"Later\" if chosen\n      then again @id=check-again");
+        assertTrue(save(written).message().startsWith("The process was not written. "));
+        assertStored(whole);
+        String placed = BpmnFixes.place(text()).orElseThrow().text();
+        assertTrue(save(placed).message().startsWith("Wrote a new version of the process"));
+        assertStored(placed);
+        assertEquals("Put off", stored().orElseThrow().step("later").name());
+        discard();
+        assertEquals(whole, text());
+        assertStored(whole);
+    }
+
     private PublicId document(String name, String process) throws Exception {
         Path dir = Files.createDirectories(root.resolve(name));
         folder = dir;

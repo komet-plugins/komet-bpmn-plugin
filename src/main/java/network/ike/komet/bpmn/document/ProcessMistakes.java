@@ -34,6 +34,7 @@ import network.ike.docs.bpmn.BpmnDiagram;
 import network.ike.docs.bpmn.BpmnFault;
 import network.ike.docs.bpmn.BpmnFigures;
 import network.ike.docs.bpmn.BpmnFixes;
+import network.ike.docs.bpmn.BpmnFlowKind;
 import network.ike.docs.bpmn.BpmnProblem;
 import network.ike.docs.bpmn.BpmnText;
 import network.ike.komet.document.StructuredBlockKind.Context;
@@ -54,6 +55,9 @@ import java.util.function.Supplier;
  * edited there are no buttons. A step that is not there is put back from the process in the
  * knowledge base, which still has the step's kind, name and concepts; only where the knowledge base
  * does not have it is an end offered in its place.
+ *
+ * <p>The steps that a person has written and the drawing does not have yet are one mistake with one
+ * button, which places them and draws their arrows. What that button also corrects is not told again.
  */
 final class ProcessMistakes {
 
@@ -63,6 +67,8 @@ final class ProcessMistakes {
     private final Optional<BpmnDiagram> stored;
     /** Saves the block with other content; null where the document cannot be edited. */
     private final Consumer<String> save;
+    /** The text with places for the steps that have none; empty when there is no such step, or it cannot be placed or edited. */
+    private final Optional<BpmnFixes.Placed> placed;
     /** What a line of the content adds to, to be the line of the file; -1 when that is not known. */
     private final int before;
 
@@ -71,13 +77,24 @@ final class ProcessMistakes {
         this.parsed = parsed;
         this.stored = stored;
         this.save = context == null || context.save() == null ? null : content -> context.save().accept(source.withContent(content));
+        this.placed = save == null || parsed.problems().stream().noneMatch(problem -> problem.fault() instanceof BpmnFault.NotPlaced)
+                ? Optional.empty() : BpmnFixes.place(source.content());
         this.before = context == null || context.line() == 0 ? -1 : context.line() + source.linesBeforeContent() - 1;
     }
 
     Node node() {
         VBox all = new VBox(10);
         all.getStyleClass().add("stamped-document-process-problems");
+        boolean told = false;
         for (BpmnProblem problem : parsed.problems()) {
+            if (placed.isPresent() && corrects(placed.get(), problem.fault())) {
+                if (!told) {
+                    told = true;
+                    all.getChildren().add(new VBox(4, message(notPlaced(placed.get())), row(List.of(
+                            button(placed.get().steps().size() == 1 ? "Place it in the drawing" : "Place them in the drawing", () -> placed.get().text())))));
+                }
+                continue;
+            }
             VBox one = new VBox(4, message(words(problem)));
             if (save != null) {
                 List<Node> fixes = fixes(problem.fault());
@@ -88,6 +105,24 @@ final class ProcessMistakes {
             all.getChildren().add(one);
         }
         return all;
+    }
+
+    /** Whether placing the steps that have no place corrects a mistake too. */
+    private static boolean corrects(BpmnFixes.Placed placed, BpmnFault fault) {
+        return switch (fault) {
+            case BpmnFault.NotPlaced step -> placed.steps().contains(step.id());
+            case BpmnFault.NotDrawn arrow -> placed.flows().contains(arrow.flow());
+            case BpmnFault.LeftoverPath path -> placed.gone().contains(path.flow());
+            case null, default -> false;
+        };
+    }
+
+    /** The steps with no place, in one sentence. */
+    private String notPlaced(BpmnFixes.Placed placed) {
+        List<String> names = placed.steps().stream().map(parsed.diagram()::called).toList();
+        String all = names.size() == 1 ? names.getFirst()
+                : String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.getLast();
+        return Character.toUpperCase(all.charAt(0)) + all.substring(1) + (names.size() == 1 ? " has" : " have") + " no place in the drawing.";
     }
 
     /**
@@ -101,6 +136,9 @@ final class ProcessMistakes {
                     .map(step -> " In the knowledge base that step is " + stored.get().called(missing.id()) + ".").orElse("");
             case BpmnFault.LeftoverPlace place -> problem.message();
             case BpmnFault.LeftoverPath path -> problem.message();
+            case BpmnFault.NotDrawn arrow when save != null && BpmnFixes.draw(source.content(), arrow).isPresent() ->
+                    (arrow.flow().kind() == BpmnFlowKind.SEQUENCE ? "The arrow from " : "The message from ") + parsed.diagram().called(arrow.flow().source())
+                            + " to " + parsed.diagram().called(arrow.flow().target()) + " is not in the drawing.";
             case null, default -> line(problem.line()) + problem.message();
         };
     }
@@ -121,6 +159,8 @@ final class ProcessMistakes {
             case BpmnFault.MissingStep missing -> missing(text, missing, fixes);
             case BpmnFault.LeftoverPlace place -> fixes.add(button("Remove it from the drawing", () -> BpmnFixes.remove(text, place)));
             case BpmnFault.LeftoverPath path -> fixes.add(button("Remove it from the drawing", () -> BpmnFixes.remove(text, path)));
+            case BpmnFault.NotDrawn arrow -> BpmnFixes.draw(text, arrow).ifPresent(drawn -> fixes.add(
+                    button(arrow.flow().kind() == BpmnFlowKind.SEQUENCE ? "Draw the arrow" : "Draw the message", () -> drawn)));
             case null, default -> { }
         }
         return fixes;
