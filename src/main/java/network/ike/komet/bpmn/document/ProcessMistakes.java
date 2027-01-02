@@ -122,7 +122,7 @@ final class ProcessMistakes {
         List<String> names = placed.steps().stream().map(parsed.diagram()::called).toList();
         String all = names.size() == 1 ? names.getFirst()
                 : String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.getLast();
-        return Character.toUpperCase(all.charAt(0)) + all.substring(1) + (names.size() == 1 ? " has" : " have") + " no place in the drawing.";
+        return Character.toUpperCase(all.charAt(0)) + all.substring(1) + (names.size() == 1 ? " is" : " are") + " not in the drawing.";
     }
 
     /**

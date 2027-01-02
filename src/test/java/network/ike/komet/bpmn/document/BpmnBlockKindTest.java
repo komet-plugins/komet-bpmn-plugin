@@ -33,6 +33,7 @@ import javafx.scene.text.Text;
 import javafx.scene.transform.Transform;
 import jfx.incubator.scene.control.richtext.RichTextArea;
 import javafx.stage.Stage;
+import network.ike.docs.bpmn.BpmnBounds;
 import network.ike.docs.bpmn.BpmnText;
 import network.ike.komet.document.BlockContext;
 import network.ike.komet.document.DecisionFigure;
@@ -360,7 +361,7 @@ class BpmnBlockKindTest {
     void aNewStepIsToldOnceAndPlacedWithItsArrows() throws Exception {
         List<String> saved = new ArrayList<>();
         Node node = shown(block7(NEW_STEP), editable(saved), 840, "a-new-step");
-        assertEquals(List.of("\u201cCheck the spelling\u201d has no place in the drawing."), told(node));
+        assertEquals(List.of("\u201cCheck the spelling\u201d is not in the drawing."), told(node));
         assertEquals(List.of("Place it in the drawing"), buttons(node));
         onFx(() -> {
             button(node, "Place it in the drawing").fire();
@@ -374,12 +375,37 @@ class BpmnBlockKindTest {
     }
 
     @Test
+    void anEndGoesToTheRightOfANewStepBeforeIt() throws Exception {
+        String text = text("/review.txt").replace("      then stopped @id=again-stopped otherwise\n", "      then tell @id=again-tell otherwise\n")
+                .replace("    end stopped: Stopped without acceptance\n", """
+                    task tell: Tell the author
+                      then stopped
+                    end stopped: Stopped without acceptance
+                """);
+        List<String> saved = new ArrayList<>();
+        Node node = shown(block7(text), editable(saved), 840, "a-new-step-before-an-end");
+        assertEquals(List.of("\u201cTell the author\u201d is not in the drawing."), told(node));
+        assertEquals(List.of("Place it in the drawing"), buttons(node));
+        onFx(() -> {
+            button(node, "Place it in the drawing").fire();
+            return null;
+        });
+        BpmnText.Parsed after = BpmnText.read(saved(saved));
+        assertEquals(List.of(), after.problems());
+        BpmnBounds end = after.diagram().layout().shapes().get("stopped").bounds();
+        BpmnBounds step = after.diagram().layout().shapes().get("tell").bounds();
+        assertTrue(end.x() > step.x() + step.width(), "the end is to the right: " + end + " and " + step);
+        assertEquals(BpmnText.read(text).diagram().layout().shapes().get("stopped").bounds().y(), end.y(), "at the height it had");
+        shown(block7(saved(saved)), editable(new ArrayList<>()), 840, "a-new-step-before-an-end-placed");
+    }
+
+    @Test
     void severalNewStepsAreOneMessageAndAnArrowElsewhereAnother() throws Exception {
         String text = NEW_STEP.replace("    end accepted: Accepted\n", "    end accepted: Accepted\n    task file: File the draft\n")
                 .replace("  again then stopped: 560,110 660,110\n", "");
         List<String> saved = new ArrayList<>();
         Node node = shown(block7(text), editable(saved), 840, "two-new-steps");
-        assertEquals(List.of("\u201cCheck the spelling\u201d and \u201cFile the draft\u201d have no place in the drawing.",
+        assertEquals(List.of("\u201cCheck the spelling\u201d and \u201cFile the draft\u201d are not in the drawing.",
                 "The arrow from \u201cIs a round left?\u201d to \u201cStopped without acceptance\u201d is not in the drawing."), told(node));
         assertEquals(List.of("Place them in the drawing", "Draw the arrow"), buttons(node));
         onFx(() -> {
